@@ -467,6 +467,11 @@ void HIP::constructGenerateObjFileFromHIPFatBinary(
   ArgStringList McArgs{"-triple", Args.MakeArgString(HostTriple.normalize()),
                        "-o",      Output.getFilename(),
                        McinFile,  "--filetype=obj"};
+  // RISC-V needs explicit ABI and FP attributes for correct float ABI in .o
+  if (HostTriple.isRISCV64()) {
+    McArgs.push_back("--target-abi=lp64d");
+    McArgs.push_back("--mattr=+d,+f");
+  }
   const char *Mc = Args.MakeArgString(TC.GetProgramPath("llvm-mc"));
   C.addCommand(std::make_unique<Command>(JA, T, ResponseFileSupport::None(), Mc,
                                          McArgs, Inputs, Output));
