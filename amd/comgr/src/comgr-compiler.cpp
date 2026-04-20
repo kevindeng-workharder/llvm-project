@@ -78,6 +78,7 @@
 #include "llvm/Support/MemoryBuffer.h"
 #include "llvm/Support/Path.h"
 #include "llvm/Support/Signals.h"
+#include "llvm/Support/VirtualFileSystem.h"
 #include "llvm/Support/WithColor.h"
 #include "llvm/TargetParser/Host.h"
 
@@ -390,9 +391,9 @@ static bool executeAssemblerImpl(AssemblerInvocation &Opts,
 
   // Ensure MCAsmInfo initialization occurs before any use, otherwise sections
   // may be created with a combination of default and explicit settings.
-  MAI->setCompressDebugSections(Opts.CompressDebugSections);
+  // MAI->setCompressDebugSections(Opts.CompressDebugSections);
 
-  MAI->setRelaxELFRelocations(Opts.RelaxELFRelocations);
+  // MAI->setRelaxELFRelocations(Opts.RelaxELFRelocations);
 
   bool IsBinary = Opts.OutputType == AssemblerInvocation::FT_Obj;
   std::unique_ptr<raw_fd_ostream> FDOS = getOutputStream(Opts, Diags, IsBinary);
@@ -428,9 +429,9 @@ static bool executeAssemblerImpl(AssemblerInvocation &Opts,
   }
 
   MOFI->initMCObjectFileInfo(Ctx, PIC);
-  if (Opts.SaveTemporaryLabels) {
-    Ctx.setAllowTemporaryLabels(false);
-  }
+  // if (Opts.SaveTemporaryLabels) {
+  //   Ctx.setAllowTemporaryLabels(false);
+  // }
   if (Opts.GenDwarfForAssembly) {
     Ctx.setGenDwarfForAssembly(true);
   }
@@ -666,9 +667,11 @@ AMDGPUCompiler::executeInProcessDriver(ArrayRef<const char *> Args) {
       new TextDiagnosticPrinter(LogS, &*DiagOpts);
   IntrusiveRefCntPtr<DiagnosticIDs> DiagID(new DiagnosticIDs);
   DiagnosticsEngine Diags(DiagID, &*DiagOpts, DiagClient);
-  ProcessWarningOptions(Diags, *DiagOpts, /*ReportDiags=*/false);
+  ProcessWarningOptions(Diags, *DiagOpts, *llvm::vfs::getRealFileSystem(), /*ReportDiags=*/false);
 
-  Driver TheDriver((Twine(env::getLLVMPath()) + "/bin/clang").str(), "", Diags);
+  std::string DriverExePath = (Twine(env::getLLVMPath()) + "/bin/clang").str();
+  Driver TheDriver(DriverExePath, "", Diags);
+  TheDriver.ResourceDir = (Twine(env::getLLVMPath()) + "/lib/clang/" + CLANG_VERSION_STRING).str();
   TheDriver.setTitle("AMDGPU Code Object Manager");
   TheDriver.setCheckInputsExist(false);
 
@@ -721,7 +724,7 @@ AMDGPUCompiler::executeInProcessDriver(ArrayRef<const char *> Args) {
       // Internally this call refers to the invocation created above, so at
       // this point the DiagnosticsEngine should accurately reflect all user
       // requested configuration from Argv.
-      Clang->createDiagnostics(DiagClient, /* ShouldOwnClient */ false);
+      Clang->createDiagnostics(*llvm::vfs::getRealFileSystem(), DiagClient, /* ShouldOwnClient */ false);
       if (!Clang->hasDiagnostics()) {
         return AMD_COMGR_STATUS_ERROR;
       }
